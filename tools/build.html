@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>세종기지 앱 비밀번호</title>
+<style>
+:root{--bg:#f2f5f9;--panel:#fff;--ink:#121a24;--muted:#5d6b7b;--line:#dde4ec;--acc:#1f62e0;--red:#d63434;--green:#14935d}
+@media (prefers-color-scheme: dark){:root{--bg:#0b1118;--panel:#131b25;--ink:#e8eef5;--muted:#8d9bab;--line:#253243;--acc:#7cc4ff;--red:#ff5b5b;--green:#3ccf8e}}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Malgun Gothic",system-ui,sans-serif;display:flex;justify-content:center;padding:40px 16px}
+.c{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:22px;max-width:460px;width:100%}
+h1{font-size:19px;margin:0 0 6px}h2{font-size:15px;margin:22px 0 4px}p{color:var(--muted);font-size:13.5px;line-height:1.6;margin:6px 0}
+label{display:block;font-size:13.5px;margin-top:12px}input{width:100%;box-sizing:border-box;font:inherit;padding:10px;border:1px solid var(--line);border-radius:9px;background:var(--bg);color:var(--ink);margin-top:4px}
+button{margin-top:14px;width:100%;font:inherit;padding:11px;border:0;border-radius:9px;background:var(--acc);color:#fff;cursor:pointer;font-weight:700}
+button.sec{background:transparent;color:var(--acc);border:1px solid var(--line)}
+#msg{margin-top:14px;font-size:13.5px;white-space:pre-line}.bad{color:var(--red)}.ok{color:var(--green)}
+meter{width:100%}
+</style></head><body>
+<div class="c">
+<h1>세종기지 휴대폰 앱 · 비밀번호</h1>
+<div id="upd" hidden>
+ <h2>자료 갱신</h2>
+ <p>대시보드와 KPDC·항공기상 최신 스냅숏으로 앱 내용을 다시 암호화합니다. 이 PC에 저장된 데이터 키를 쓰므로 비밀번호가 필요 없습니다.</p>
+ <button id="bU">최신 자료로 갱신</button>
+ <h2>비밀번호 변경</h2>
+</div>
+<div id="setup">
+ <p id="intro">휴대폰 앱을 열 때 쓸 비밀번호를 정하세요. 비밀번호는 이 브라우저 안에서만 쓰이고 어디에도 저장·전송되지 않습니다. 앱 내용은 AES-256-GCM으로 암호화되어 암호문만 <code>docs/vault.json</code>에 저장됩니다.</p>
+ <p><b>비밀번호를 잊으면 복구할 수 없습니다.</b> 앱은 인터넷에 공개되므로 누구나 암호문을 내려받아 추측을 시도할 수 있습니다. 12자 이상의 긴 문구를 권합니다.</p>
+ <form id="f" autocomplete="off">
+  <label>비밀번호<input type="password" id="p1" autocomplete="new-password" required minlength="8"></label>
+  <meter id="m" min="0" max="4" value="0"></meter>
+  <label>비밀번호 확인<input type="password" id="p2" autocomplete="new-password" required></label>
+  <button type="submit" id="b">암호화해서 저장</button>
+ </form>
+</div>
+<div id="msg" role="status"></div>
+</div>
+<script>
+const ITER=600000, enc=new TextEncoder();
+const b64=u=>{let s='';const c=0x8000;for(let i=0;i<u.length;i+=c)s+=String.fromCharCode.apply(null,u.subarray(i,i+c));return btoa(s)};
+const d64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+function score(p){let s=0;if(p.length>=12)s++;if(p.length>=16)s++;if(/[A-Za-z]/.test(p)&&/\d/.test(p))s++;if(/[^A-Za-z0-9]/.test(p)||/[가-힣]/.test(p))s++;return s}
+p1.oninput=()=>m.value=score(p1.value);
+let stored=null;
+async function plain(){return await (await fetch('/plain',{cache:'no-store'})).text()}
+async function encContent(dkRaw){const k=await crypto.subtle.importKey('raw',dkRaw,'AES-GCM',false,['encrypt']);const iv=crypto.getRandomValues(new Uint8Array(12));const ct=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},k,enc.encode(await plain())));return {iv:b64(iv),ct:b64(ct)}}
+async function save(body){const r=await fetch('/save',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});if(!r.ok)throw new Error(await r.text());return JSON.stringify(body).length}
+const done=(t,n)=>{msg.className='ok';msg.textContent=t+' ('+(n/1024).toFixed(0)+' KB)\n'+new Date().toLocaleString('ko-KR')}
+async function update(){msg.className='';msg.textContent='갱신하는 중…';bU.disabled=true;
+ try{const c=await encContent(d64(stored.dk));const vault={v:2,kdf:stored.kdf,iter:stored.iter,salt:stored.salt,wiv:stored.wiv,wk:stored.wk,iv:c.iv,ct:c.ct,built:new Date().toISOString()};
+  done('완료. 최신 자료로 docs/vault.json을 갱신했습니다.',await save({vault}));document.title='DONE';}
+ catch(e){msg.className='bad';msg.textContent='실패: '+e.message;document.title='FAIL'}bU.disabled=false}
+f.onsubmit=async e=>{e.preventDefault();msg.className='';
+ if(p1.value!==p2.value){msg.className='bad';msg.textContent='두 비밀번호가 다릅니다.';return}
+ if(p1.value.length<8){msg.className='bad';msg.textContent='8자 이상으로 정하세요.';return}
+ b.disabled=true;msg.textContent='암호화하는 중… (몇 초 걸립니다)';
+ try{
+  const dkRaw=stored?d64(stored.dk):crypto.getRandomValues(new Uint8Array(32));
+  const salt=crypto.getRandomValues(new Uint8Array(16)),wiv=crypto.getRandomValues(new Uint8Array(12));
+  const base=await crypto.subtle.importKey('raw',enc.encode(p1.value),'PBKDF2',false,['deriveKey']);
+  const kek=await crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations:ITER,hash:'SHA-256'},base,{name:'AES-GCM',length:256},false,['encrypt']);
+  const wk=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv:wiv},kek,dkRaw));
+  const c=await encContent(dkRaw);
+  const vault={v:2,kdf:'PBKDF2-SHA256',iter:ITER,salt:b64(salt),wiv:b64(wiv),wk:b64(wk),iv:c.iv,ct:c.ct,built:new Date().toISOString()};
+  const n=await save({vault,dk:b64(dkRaw)});
+  p1.value='';p2.value='';m.value=0;
+  done('완료. 비밀번호를 설정하고 docs/vault.json에 암호문을 저장했습니다.\n이제 이 창을 닫고 Claude에게 알려 주세요.',n);
+  await loadKey();
+ }catch(err){msg.className='bad';msg.textContent='실패: '+err.message}
+ b.disabled=false};
+async function loadKey(){try{const r=await fetch('/key',{cache:'no-store'});if(r.ok){stored=await r.json();upd.hidden=false;intro.textContent='새 비밀번호를 정하면 기존 비밀번호는 더 이상 쓸 수 없습니다. 앱 내용과 데이터 키는 그대로입니다.'}}catch(e){}}
+bU.onclick=update;
+loadKey().then(()=>{if(new URLSearchParams(location.search).get('auto')==='1'){if(stored)update();else{msg.className='bad';msg.textContent='아직 비밀번호가 설정되지 않았습니다.';document.title='NOKEY'}}});
+</script>
+</body></html>

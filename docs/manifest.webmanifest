@@ -1,0 +1,18 @@
+{
+  "name": "세종기지 실시간 관측",
+  "short_name": "세종기지",
+  "description": "남극 세종과학기지 실시간 관측 · 극지 연구 · 극지의학 (비밀번호 잠금)",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0b1820",
+  "theme_color": "#0b1820",
+  "lang": "ko",
+  "icons": [
+    {"src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
+    {"src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
+    {"src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+  ]
+}
